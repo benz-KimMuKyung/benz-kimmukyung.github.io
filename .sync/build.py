@@ -29,6 +29,19 @@ M = {
     "site": "https://benz-ck.github.io/",
     "naver_verify": "cd3e95f1aee783078894ffd189e816827ba3cdc7",
 }
+# 「로고: 삼각별」 — 링 + 세 갈래 별(갈래마다 밝은 면 · 어두운 면)
+STAR_SVG = ('<svg class="logo-star__icon" viewBox="0 0 100 100" aria-hidden="true">'
+            '<circle cx="50" cy="50" r="46" fill="none" stroke="#C9CED3" stroke-width="4"/>'
+            '<path fill="#ECEFF2" d="M50 50 43.5 46.25 50 6Z M50 50 56.5 46.25 88.11 72Z M50 50 50 57.5 11.89 72Z"/>'
+            '<path fill="#98A1AA" d="M50 50 50 6 56.5 46.25Z M50 50 88.11 72 50 57.5Z M50 50 11.89 72 43.5 46.25Z"/></svg>')
+STAR_CSS = """
+/* 복제 사이트 · 로고 = 삼각별 */
+.logo-star{display:inline-flex;align-items:center;gap:.42em;letter-spacing:-.03em}
+.logo-star__icon{width:1.45em;height:1.45em;flex:none}
+.logo-star b{font-weight:800;color:var(--ink)}
+.logo-star small{font-size:1em;font-weight:500;color:var(--ink-soft);margin-left:-.1em;white-space:nowrap}
+@media(max-width:639px){.logo-star__room{display:none}}
+"""
 # 소셜 — 원본 주소들 → 정보.json 칸
 SOCIAL = {
     "youtube": ["https://www.youtube.com/@별주행벤츠",
@@ -74,7 +87,7 @@ KEYS = {  # 정보.json 칸 → 안에서 쓰는 이름
     "유튜브": "youtube", "유튜브_이름": "youtube_name", "인스타그램": "instagram",
     "네이버블로그": "naver_blog", "구글블로그": "google_blog", "구글블로그_이름": "google_blog_name",
     "네이버플레이스ID": "place_id", "네이버_사이트인증": "naver_verify",
-    "깃허브": "github", "사이트주소": "site", "아이콘글자": "icon_text",
+    "깃허브": "github", "사이트주소": "site", "아이콘글자": "icon_text", "로고": "logo",
 }
 REQUIRED = ["name", "title", "dealer", "showroom", "address", "tel_txt", "kakao", "github"]
 
@@ -133,6 +146,12 @@ def load_me(path):
     w = brand.split()
     me["brand_mark"] = (" ".join(w[:-1]) + f"<i>{w[-1]}</i>") if len(w) > 1 else f"{brand}<i></i>"
     me["brand_a"] = w[0]
+    logo = me.get("logo") or ""
+    if logo not in ("", "삼각별"):
+        raise BuildError(f"「로고」 칸은 비우거나 「삼각별」만 됩니다: {logo!r}")
+    if logo == "삼각별":  # 메르세데스 삼각별 + 「이름 직함 (전시장)」
+        me["brand_mark"] = (f'<span class="logo-star">{STAR_SVG}<b>{me["name"]}</b>'
+                            f'<small>{me["title"]}<span class="logo-star__room"> ({me["showroom"]})</span></small></span>')
     me["who"] = f"{me['name']} {me['title']}"
     me["dealer_show"] = f"{me['dealer']} {me['showroom']}"
     en = f"{me['dealer_en']} {me['showroom_en']}".strip()
@@ -290,6 +309,9 @@ def patch_app(js, me):
     js = must(js, "<br>유튜브 · 별주행 벤츠", f"<br>유튜브 · {me['youtube_name']}" if me.get("youtube") else "", w)
     en = me["name_en"]
     js = must(js, "<span>| Hong Chang Ki</span>", f"<span>| {en}</span>" if en else "", w)
+    if me.get("logo") == "삼각별":  # 로고에 이름·직함·전시장이 있으니 옆 작은 글씨는 딜러사만
+        js = must(js, f'<span class="brand__sub">메르세데스-벤츠 공식딜러 {M["dealer"]}<br><b>{M["showroom"]} {M["name"]} {M["title"]}</b></span>',
+                  f'<span class="brand__sub">메르세데스-벤츠 공식딜러<br><b>{me["dealer"]}</b></span>', w)
     return js
 
 
@@ -338,6 +360,8 @@ def transform(rel, text, me):
         text = patch_app(text, me)
     elif rel == "assets/data.js":
         text = patch_data(text, me)
+    elif rel == "assets/site.css" and me.get("logo") == "삼각별":
+        text = text.rstrip("\n") + "\n" + STAR_CSS
     for a, b in generic_pairs(me):
         text = text.replace(a, b)
     return text
