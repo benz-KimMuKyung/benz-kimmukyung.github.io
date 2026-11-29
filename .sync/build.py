@@ -69,7 +69,8 @@ LEAK_SHOWROOM_SKIP = {"assets/mou-data.js"}  # 회사 이름 「SK 인천석유�
 
 COPY_TOP = {"robots.txt", "sitemap.xml", ".nojekyll"}
 SKIP_IMAGES = {"images/profile.jpg", "images/og.jpg", "images/icon.png", "images/apple-touch-icon.png"}
-SKIP_IMAGE_DIRS = ("images/blog/", "images/_")  # 구글 블로그 본문 사진 · 옛 사진
+SKIP_IMAGE_DIRS = ("images/blog/", "images/_", "images/make/")  # 구글 블로그 본문 사진 · 옛 사진 · 11-30 제작 안내 페이지 화면 사진
+SKIP_TOP = {"make.html"}  # 11-30 「홈페이지 제작 안내」 — 내가 동료에게 홍보하는 페이지라 다른 사람 사이트에는 넣지 않는다
 OWN_IMAGES = ["profile.jpg", "og.jpg", "icon.png", "apple-touch-icon.png"]
 TEXT_EXT = {".html", ".js", ".css", ".xml", ".txt", ".json", ".svg"}
 
@@ -427,6 +428,8 @@ def collect(master):
         rel = p.relative_to(master).as_posix()
         top = rel.split("/")[0]
         if "/" not in rel:
+            if rel in SKIP_TOP:
+                continue
             if rel.endswith(".html") or rel in COPY_TOP:
                 yield rel, p
             continue
