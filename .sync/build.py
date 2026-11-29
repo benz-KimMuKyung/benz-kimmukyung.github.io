@@ -25,6 +25,8 @@ M = {
     "address": "인천광역시 남동구 인주대로 651",
     "tel": "01031130328", "tel_txt": "010-3113-0328",
     "kakao": "https://open.kakao.com/o/s35suoRh", "kakao_id": "hck0328",
+    "kakao_booking": "https://open.kakao.com/o/sDa2IS9f",  # 11-30 예약 화면 카톡 버튼 전용 오픈채팅(「벤츠구매 문의」)
+    "naver_wa": "8938471637f898",                          # 11-30 네이버 애널리틱스(모든 html 끝)
     "brand": "별주행 벤츠", "brand_mark": "별주행<i>벤츠</i>", "brand_a": "별주행",
     "site": "https://benz-ck.github.io/",
     "naver_verify": "cd3e95f1aee783078894ffd189e816827ba3cdc7",
@@ -57,7 +59,7 @@ SOCIAL = {
 LEAK_ALWAYS = [
     "홍창기", "Hong Chang Ki", "HONG CHANG KI", "3113-0328", "31130328", "s35suoRh", "hck0328",
     "getbenzck", "hoohoopro", "후후프로", "별주행", "%EB%B3%84%EC%A3%BC%ED%96%89",
-    "UC8a-0rSyQFr0cpOZ9tIpy5A", "blog.naver.com/benz-ck", "11641231", "1083906",
+    "UC8a-0rSyQFr0cpOZ9tIpy5A", "blog.naver.com/benz-ck", "11641231", "1083906", "sDa2IS9f", "8938471637f898",
     M["naver_verify"], "GLC 300 4MATIC 쿠페 출고", "benz-ck",
 ]
 # 딜러사·전시장이 다를 때만 검사
@@ -86,7 +88,9 @@ KEYS = {  # 정보.json 칸 → 안에서 쓰는 이름
     "사이트이름": "brand", "경력년수": "years", "누적출고": "sold", "소개글": "about",
     "유튜브": "youtube", "유튜브_이름": "youtube_name", "인스타그램": "instagram",
     "네이버블로그": "naver_blog", "구글블로그": "google_blog", "구글블로그_이름": "google_blog_name",
+    "티스토리": "tistory", "티스토리_이름": "tistory_name",
     "네이버플레이스ID": "place_id", "네이버_사이트인증": "naver_verify",
+    "네이버_애널리틱스": "naver_wa", "카카오톡_예약": "kakao_booking",
     "깃허브": "github", "사이트주소": "site", "아이콘글자": "icon_text", "로고": "logo",
 }
 REQUIRED = ["name", "title", "dealer", "showroom", "address", "tel_txt", "kakao", "github"]
@@ -118,6 +122,11 @@ def load_me(path):
         gh = me["github"] = f"{gh}/{gh.lower()}.github.io"
     if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", gh):
         raise BuildError(f"「깃허브」는 영문·숫자·하이픈만 씁니다(예: benz-kim): {gh!r}")
+    if me.get("tistory"):  # 티스토리 = 구글 블로그 칸을 빌려 쓴다(칸 이름·설명 글자만 바꿈)
+        if me.get("google_blog"):
+            raise BuildError("「구글블로그」와 「티스토리」는 같은 칸을 써서 둘 중 하나만 적을 수 있습니다")
+        me["google_blog"] = me["tistory"]
+        me["google_blog_name"] = me.get("tistory_name") or me.get("google_blog_name") or ""
     for k, v in me.items():
         if isinstance(v, str) and BAD_CHARS.search(v):
             raise BuildError(f"「{k}」 칸에 쓸 수 없는 글자(< > \" ' \\ `)가 있습니다: {v!r}")
@@ -160,7 +169,7 @@ def load_me(path):
     ig = me.get("instagram") or ""
     mm = re.search(r"instagram\.com/([A-Za-z0-9._]+)", ig)
     me["instagram_handle"] = "@" + mm.group(1) if mm else "Instagram"
-    me["google_blog_name"] = me.get("google_blog_name") or f"{me['who']} 구글 블로그"
+    me["google_blog_name"] = me.get("google_blog_name") or f"{me['who']} {'블로그' if me.get('tistory') else '구글 블로그'}"
     if me.get("place_id"):
         me["place"] = f"https://m.place.naver.com/place/{me['place_id']}/review/visitor"
     me["same_dealer"] = me["dealer"] == M["dealer"]
@@ -205,6 +214,13 @@ def patch_anchors(html, me, where):
 
 
 def patch_head(html, me, where):
+    # 11-30 네이버 애널리틱스 — 내 번호는 절대 안 넘긴다. 그 사람 번호(「네이버_애널리틱스」)가 있으면 바꾸고, 없으면 스크립트째 뺀다
+    na = re.compile(r'<script[^>]*src="//wcs\.pstatic\.net/wcslog\.js"></script>\s*<script[^>]*>(?:(?!</script>).)*?'
+                    + re.escape(M["naver_wa"]) + r'.*?</script>\n?', re.S)
+    if me.get("naver_wa"):
+        html = html.replace(f'wcs_add["wa"] = "{M["naver_wa"]}"', f'wcs_add["wa"] = "{me["naver_wa"]}"')
+    else:
+        html = na.sub("", html)
     html = re.sub(r"<!--.*?-->\n?", "", html, flags=re.S)  # 개발 메모 주석은 내보내지 않는다
     tag = f'<meta name="naver-site-verification" content="{M["naver_verify"]}" />'
     if tag in html:
@@ -270,6 +286,11 @@ def patch_index(html, me):
     # 채널 칸 제목
     html = html.replace('<h3 class="panel__t">@getbenzck</h3>', f'<h3 class="panel__t">{me["instagram_handle"]}</h3>')
     html = html.replace('<h3 class="panel__t">후후프로</h3>', f'<h3 class="panel__t">{me["google_blog_name"]}</h3>')
+    if me.get("tistory"):
+        html = must(html, '<span class="panel__k">GOOGLE BLOG</span>', '<span class="panel__k">TISTORY BLOG</span>', w)
+        html = must(html, '<p class="panel__d">같은 내용을 구글 검색에서도 찾으실 수 있게 따로 정리해 둔 기록입니다.</p>',
+                    '<p class="panel__d">신차 라인업과 트림별 사양 분석, 이번 달 구매 혜택과 인기 차종을 사진과 함께 정리해 올립니다.</p>', w)
+        html = must(html, '<span class="panel__go">구글 블로그 보러가기 →</span>', '<span class="panel__go">블로그 보러가기 →</span>', w)
     html = html.replace('<h3 class="panel__t">별주행 벤츠</h3>', f'<h3 class="panel__t">{me["youtube_name"]}</h3>')
     html = html.replace('<span class="ncard__k">YOUTUBE</span><span class="ncard__t" style="display:block">별주행 벤츠<br>',
                         f'<span class="ncard__k">YOUTUBE</span><span class="ncard__t" style="display:block">{me["youtube_name"]}<br>')
@@ -309,6 +330,8 @@ def patch_app(js, me):
     js = must(js, "<br>유튜브 · 별주행 벤츠", f"<br>유튜브 · {me['youtube_name']}" if me.get("youtube") else "", w)
     en = me["name_en"]
     js = must(js, "<span>| Hong Chang Ki</span>", f"<span>| {en}</span>" if en else "", w)
+    if me.get("tistory"):
+        js = must(js, 'rel="noopener">구글 블로그</a>', 'rel="noopener">티스토리 블로그</a>', w)
     if me.get("logo") == "삼각별":  # 로고에 이름·직함·전시장이 있으니 옆 작은 글씨는 딜러사만
         js = must(js, f'<span class="brand__sub">메르세데스-벤츠 공식딜러 {M["dealer"]}<br><b>{M["showroom"]} {M["name"]} {M["title"]}</b></span>',
                   f'<span class="brand__sub">메르세데스-벤츠 공식딜러<br><b>{me["dealer"]}</b></span>', w)
@@ -327,6 +350,7 @@ def patch_data(js, me):
 def generic_pairs(me):
     p = [
         (M["site"], me["site"]),
+        (M["kakao_booking"], me.get("kakao_booking") or me["kakao"]),  # 예약 전용 카톡 → 그 사람 것(없으면 보통 오픈채팅)
         (M["kakao"], me["kakao"]),
         (M["tel"], me["tel"]),
         (M["tel_txt"], me["tel_txt"]),
