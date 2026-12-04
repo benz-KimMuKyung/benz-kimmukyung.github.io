@@ -43,6 +43,8 @@ STAR_CSS = """
 .logo-star b{font-weight:800;color:var(--ink)}
 .logo-star small{font-size:1em;font-weight:500;color:var(--ink-soft);margin-left:-.1em;white-space:nowrap}
 @media(max-width:639px){.logo-star__room{display:none}}
+/* 12-05 위 메뉴 8개(벤츠카드결제) — 1120~1479px 에서 「(전시장)」까지 있으면 오른쪽 버튼이 15~69px 밀려 잘림 → 그 폭에선 접음 */
+@media(min-width:1120px) and (max-width:1479px){.logo-star__room{display:none}}
 """
 # 소셜 — 원본 주소들 → 정보.json 칸
 SOCIAL = {
